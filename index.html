@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>What country is it?</title>
+    <style>
+        @font-face {
+            font-family: 'CustomComic';
+            src: url('comic-sans-ms.ttf') format('truetype');
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'CustomComic', 'Arial Rounded MT Bold', sans-serif;
+            background: linear-gradient(135deg, #ff0055, #00ffcc, #9900ff, #ffcc00);
+            background-size: 400% 400%;
+            animation: vividGradient 12s ease infinite;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        @keyframes vividGradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        h1 {
+            color: #ffffff;
+            font-size: 4rem;
+            text-align: center;
+            margin-bottom: 40px;
+            letter-spacing: 1px;
+            text-shadow: 5px 5px 0px #000, 
+                         -2px -2px 0px #000, 
+                          2px -2px 0px #000, 
+                         -2px 2px 0px #000,
+                         0px 8px 15px rgba(0,0,0,0.4);
+            user-select: none;
+        }
+
+        @media (max-width: 768px) {
+            h1 { font-size: 2.5rem; margin-bottom: 20px; }
+            .game-container { grid-template-columns: repeat(3, 1fr) !important; gap: 15px !important; }
+            .card { height: 130px !important; }
+        }
+
+        .game-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 30px;
+            width: 90%;
+            max-width: 900px;
+            perspective: 1000px;
+        }
+
+        .card {
+            height: 180px;
+            cursor: pointer;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border-radius: 24px;
+            box-shadow: 0 12px 25px rgba(0,0,0,0.4);
+        }
+
+        .card:hover {
+            transform: scale(1.05);
+        }
+
+        .card.flipped {
+            transform: rotateY(180deg);
+            pointer-events: none;
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 24px;
+            border: 8px solid #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        /* 6 Primary and Secondary Colors */
+        .card-front.red    { background-color: #ff2a2a; }
+        .card-front.blue   { background-color: #2a2aff; }
+        .card-front.yellow { background-color: #ffea00; }
+        .card-front.orange { background-color: #ff8c00; }
+        .card-front.green  { background-color: #00cc44; }
+        .card-front.purple { background-color: #9933ff; }
+
+        .card-back {
+            background-color: #ffffff;
+            transform: rotateY(180deg);
+        }
+
+        .card-back img {
+            width: 101%;
+            height: 101%;
+            object-fit: cover;
+            user-select: none;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>What country is it?</h1>
+
+    <div class="game-container" id="gameGrid"></div>
+
+    <script>
+        // Updated config mapping all 6 distinct uploaded flags to the 6 primary/secondary colors
+        const deckConfig = [
+            { color: 'red',    img: 'Flag_of_South_Korea.svg.webp' },
+            { color: 'blue',   img: 'Flag_of_Italy.svg.webp' },
+            { color: 'yellow', img: 'Flag_of_the_Philippines.svg.webp' },
+            { color: 'orange', img: 'Japan Flag.webp' },
+            { color: 'green',  img: 'USA.png' },
+            { color: 'purple', img: 'Flag_of_the_Republic_of_China.svg.webp' }
+        ];
+
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        let audioContext;
+
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new AudioCtx();
+            }
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+        }
+
+        function playSound(type) {
+            initAudio();
+            if (!audioContext) return;
+
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+
+            const now = audioContext.currentTime;
+
+            if (type === 'flip') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(250, now);
+                osc.frequency.exponentialRampToValueAtTime(550, now + 0.12);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            } else if (type === 'victory') {
+                osc.type = 'triangle';
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    osc.frequency.setValueAtTime(freq, now + (idx * 0.08));
+                });
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            }
+        }
+
+        const grid = document.getElementById('gameGrid');
+
+        deckConfig.forEach(cardData => {
+            const cardEl = document.createElement('div');
+            cardEl.classList.add('card');
+
+            const frontEl = document.createElement('div');
+            frontEl.classList.add('card-face', 'card-front', cardData.color);
+
+            const backEl = document.createElement('div');
+            backEl.classList.add('card-face', 'card-back');
+
+            const imgEl = document.createElement('img');
+            imgEl.src = cardData.img;
+            imgEl.alt = '';
+
+            backEl.appendChild(imgEl);
+            cardEl.appendChild(frontEl);
+            cardEl.appendChild(backEl);
+            grid.appendChild(cardEl);
+
+            cardEl.addEventListener('click', () => {
+                if (!cardEl.classList.contains('flipped')) {
+                    cardEl.classList.add('flipped');
+                    playSound('flip');
+
+                    setTimeout(() => {
+                        const totalFlipped = document.querySelectorAll('.card.flipped').length;
+                        if (totalFlipped === deckConfig.length) {
+                            playSound('victory');
+                        }
+                    }, 400);
+                }
+            });
+        });
+
+        document.addEventListener('click', initAudio, { once: true });
+    </script>
+</body>
+</html>
